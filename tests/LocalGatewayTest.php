@@ -59,4 +59,3 @@ it('is not available outside a fully local setup', function (string $endpoint, s
 
     Http::assertNothingSent();
 })->with('nonLocalSetups');
-
