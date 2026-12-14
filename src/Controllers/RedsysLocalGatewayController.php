@@ -2,6 +2,7 @@
 
 namespace Creagia\LaravelRedsys\Controllers;
 
+use Creagia\LaravelRedsys\Exceptions\LocalGatewayNotAvailable;
 use Creagia\Redsys\RedsysFakeGateway;
 use Creagia\Redsys\RedsysResponse;
 use Illuminate\Contracts\View\View;
@@ -14,11 +15,9 @@ class RedsysLocalGatewayController
 {
     public function index(Request $request): View
     {
-        if (! app()->environment('local')) {
-            throw new \Exception('Local Gateway is only available on local environment. Update your .env file.');
-        }
+        $this->ensureLocalGatewayIsEnabled();
 
-        $params = json_decode(urldecode(base64_decode(strtr($request->Ds_MerchantParameters, '-_', '+/'))), true);
+        $params = $this->decodeMerchantParameters($request);
 
         return view('redsys::localGateway', [
             'originalPost' => $request->all(),
@@ -28,7 +27,10 @@ class RedsysLocalGatewayController
 
     public function post(Request $request): RedirectResponse|Redirector
     {
-        $params = json_decode(urldecode(base64_decode(strtr($request->input('Ds_MerchantParameters'), '-_', '+/'))), true);
+        $this->ensureLocalGatewayIsEnabled();
+
+        $params = $this->decodeMerchantParameters($request);
+
         $authorised = RedsysResponse::isAuthorisedCode((int) $request->responseCode);
 
         $fakeGateway = new RedsysFakeGateway(
@@ -53,7 +55,10 @@ class RedsysLocalGatewayController
 
     public function rest(Request $request): JsonResponse
     {
-        $params = json_decode(urldecode(base64_decode(strtr($request->input('Ds_MerchantParameters'), '-_', '+/'))), true);
+        $this->ensureLocalGatewayIsEnabled();
+
+        $params = $this->decodeMerchantParameters($request);
+
         $request->responseCode = '0';
 
         $fakeGateway = new RedsysFakeGateway(
@@ -72,5 +77,30 @@ class RedsysLocalGatewayController
         }
 
         return response()->json();
+    }
+
+    /**
+     * The fake gateway signs notifications with the real merchant key, so exposing it
+     * outside a local setup lets anyone mark any order as paid.
+     */
+    private function ensureLocalGatewayIsEnabled(): void
+    {
+        if (config('redsys.environment') !== 'local') {
+            throw LocalGatewayNotAvailable::make();
+        }
+
+        if (! app()->environment('local')) {
+            throw LocalGatewayNotAvailable::make();
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function decodeMerchantParameters(Request $request): array
+    {
+        $encodedParameters = strtr((string) $request->input('Ds_MerchantParameters'), '-_', '+/');
+
+        $params = json_decode(urldecode(base64_decode($encodedParameters)), true);
+
+        return is_array($params) ? $params : [];
     }
 }
