@@ -13,6 +13,7 @@ use Creagia\Redsys\Support\RequestParameters;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
+use Psr\Http\Message\ResponseInterface;
 
 class RequestBuilder
 {
@@ -122,7 +123,7 @@ class RequestBuilder
 
     private function create(): void
     {
-        $this->request = new Request();
+        $this->request = new Request;
         $this->request->uuid = $this->uuid;
         $this->request->save_card = $this->shouldSaveCard;
         $this->request->amount = $this->requestParameters->amountInCents;
@@ -151,7 +152,7 @@ class RequestBuilder
         return response($this->redsysRequest->getRedirectFormHtml());
     }
 
-    public function post(): \Psr\Http\Message\ResponseInterface
+    public function post(): ResponseInterface
     {
         $this->create();
 
