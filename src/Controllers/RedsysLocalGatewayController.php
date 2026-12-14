@@ -2,6 +2,7 @@
 
 namespace Creagia\LaravelRedsys\Controllers;
 
+use Creagia\LaravelRedsys\Exceptions\LocalGatewayNotAvailable;
 use Creagia\Redsys\RedsysNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -10,9 +11,7 @@ class RedsysLocalGatewayController
 {
     public function index(Request $request)
     {
-        if (! app()->environment('local')) {
-            throw new \Exception('Local Gateway only available on local environment. Update your .env file.');
-        }
+        $this->ensureLocalGatewayIsEnabled();
 
         $params = json_decode(urldecode(base64_decode(strtr($request->Ds_MerchantParameters, '-_', '+/'))), true);
 
@@ -24,6 +23,8 @@ class RedsysLocalGatewayController
 
     public function post(Request $request)
     {
+        $this->ensureLocalGatewayIsEnabled();
+
         $params = json_decode(urldecode(base64_decode(strtr($request->get('Ds_MerchantParameters'), '-_', '+/'))), true);
         $authorised = RedsysNotification::isAuthorisedCode((int) $request->responseCode);
 
@@ -39,5 +40,20 @@ class RedsysLocalGatewayController
         return $authorised
             ? redirect($params['DS_MERCHANT_URLOK'])
             : redirect($params['DS_MERCHANT_URLKO']);
+    }
+
+    /**
+     * The fake gateway signs notifications with the real merchant key, so exposing it
+     * outside a local setup lets anyone mark any order as paid.
+     */
+    private function ensureLocalGatewayIsEnabled(): void
+    {
+        if (config('redsys.environment') !== 'local') {
+            throw LocalGatewayNotAvailable::make();
+        }
+
+        if (! app()->environment('local')) {
+            throw LocalGatewayNotAvailable::make();
+        }
     }
 }
