@@ -2,6 +2,14 @@
 
 All notable changes to `laravel-redsys` will be documented in this file.
 
+## 1.1.3 - 2026-12-14
+
+### Security
+
+- Fix: the local gateway endpoints are now only available when both `REDSYS_ENVIRONMENT` and `APP_ENV` are `local`, and return 404 otherwise. Before this release, anyone could mark an order as paid in any environment. See [GHSA-3mxv-w924-jxmq](https://github.com/creagia/laravel-redsys/security/advisories/GHSA-3mxv-w924-jxmq).
+
+Upgrading is strongly recommended.
+
 ## 3.0.0 - 2024-06-02
 
 - New: Local gateway is refactored to work with Sail, `artisan serve` or any other single threaded server.
@@ -19,7 +27,7 @@ Notable changes and additions:
 
 - New: Manage bank cards as tokens with Credential-on-File requests
 - New: Redirection and REST integration methods
-- New: Requests could be not associated to Eloquent models 
+- New: Requests could be not associated to Eloquent models
 - New: Custom request with every Redsys parameter available
 - Breaking: Currency amounts handled in cents as integer
 - Breaking: Naming for classes, methods and schema changed
