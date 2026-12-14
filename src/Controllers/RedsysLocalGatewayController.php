@@ -2,6 +2,7 @@
 
 namespace Creagia\LaravelRedsys\Controllers;
 
+use Creagia\LaravelRedsys\Exceptions\LocalGatewayNotAvailable;
 use Creagia\Redsys\RedsysResponse;
 use Illuminate\Http\Request;
 
@@ -9,9 +10,7 @@ class RedsysLocalGatewayController
 {
     public function index(Request $request): \Illuminate\Contracts\View\View
     {
-        if (! app()->environment('local')) {
-            throw new \Exception('Local Gateway is only available on local environment. Update your .env file.');
-        }
+        $this->ensureLocalGatewayIsEnabled();
 
         $params = json_decode(urldecode(base64_decode(strtr($request->Ds_MerchantParameters, '-_', '+/'))), true);
 
@@ -23,6 +22,8 @@ class RedsysLocalGatewayController
 
     public function post(Request $request): \Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector
     {
+        $this->ensureLocalGatewayIsEnabled();
+
         $params = json_decode(urldecode(base64_decode(strtr($request->get('Ds_MerchantParameters'), '-_', '+/'))), true);
         $authorised = RedsysResponse::isAuthorisedCode((int) $request->responseCode);
 
@@ -48,6 +49,8 @@ class RedsysLocalGatewayController
 
     public function rest(Request $request): \Illuminate\Http\JsonResponse
     {
+        $this->ensureLocalGatewayIsEnabled();
+
         $params = json_decode(urldecode(base64_decode(strtr($request->get('Ds_MerchantParameters'), '-_', '+/'))), true);
         $request->responseCode = '0';
 
@@ -67,5 +70,20 @@ class RedsysLocalGatewayController
         }
 
         return response()->json();
+    }
+
+    /**
+     * The fake gateway signs notifications with the real merchant key, so exposing it
+     * outside a local setup lets anyone mark any order as paid.
+     */
+    private function ensureLocalGatewayIsEnabled(): void
+    {
+        if (config('redsys.environment') !== 'local') {
+            throw LocalGatewayNotAvailable::make();
+        }
+
+        if (! app()->environment('local')) {
+            throw LocalGatewayNotAvailable::make();
+        }
     }
 }
